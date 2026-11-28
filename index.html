@@ -327,7 +327,8 @@ function saveEdit() {
 }
 
 function resetGame() {
-  if (!history.length) { alert('No stats yet this game.'); return; }
+  const hasStats = Object.keys(cur).some(k => cur[k] > 0);
+  if (!hasStats) { alert('No stats yet this game.'); return; }
   if (!confirm('Clear all stats entered for this game? Nothing has been saved yet.')) return;
   cur = fresh(); history = [];
   renderStrip();
