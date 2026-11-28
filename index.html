@@ -129,6 +129,7 @@
 <!-- ============ SEASON VIEW ============ -->
 <div id="view-season" class="view">
   <div id="seasonContent"></div>
+  <input type="file" id="restoreFile" accept=".csv,text/csv,text/plain" style="display:none" onchange="restoreCSV(this)">
 </div>
 
 <!-- ============ EDIT MODAL ============ -->
@@ -325,7 +326,7 @@ function renderSeason() {
   if (!games.length) {
     el.innerHTML = playerCard +
       '<div class="empty">No games saved yet.<br>Track a game on the Game tab, then End & Save.</div>' +
-      '<button class="btn ghost wide" onclick="exportCSV()">Export CSV backup</button>';
+      '<button class="btn ghost wide" onclick="exportCSV()">Export CSV backup</button><button class="btn ghost wide" onclick="restorePick()">Restore from CSV backup</button>';
     return;
   }
 
@@ -355,7 +356,7 @@ function renderSeason() {
       '</td><td>' + fgPct(g) + '</td><td><button class="editbtn" onclick="openEdit('+i+')">Edit</button><button class="del" onclick="delGame('+i+')">×</button></td></tr>';
   });
   html += '</table></div>';
-  html += '<button class="btn ghost wide" onclick="exportCSV()">Export CSV backup</button>';
+  html += '<button class="btn ghost wide" onclick="exportCSV()">Export CSV backup</button><button class="btn ghost wide" onclick="restorePick()">Restore from CSV backup</button>';
   el.innerHTML = html;
 
   drawPts(); drawShot(); drawAvg(t, n);
@@ -444,6 +445,56 @@ function exportCSV() {
   a.download = firstName().toLowerCase().replace(/[^a-z0-9]+/g, '') + '-stats.csv';
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+function restorePick() { document.getElementById('restoreFile').click(); }
+function parseCSV(t) {
+  const rows = []; let row = [], f = '', q = false;
+  t = t.replace(/^\uFEFF/, '');
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) {
+      if (c === '"') { if (t[i+1] === '"') { f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && t[i+1] === '\n') i++;
+      row.push(f); f = ''; rows.push(row); row = [];
+    } else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim() !== ''));
+}
+function restoreCSV(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = function() {
+    const rows = parseCSV(String(rd.result));
+    const head = rows.length ? rows[0].map(x => x.trim().toLowerCase()) : [];
+    const need = ['date','opponent','fg2m','fg2miss','fg3m','fg3miss','ftm','ftmiss','reb','ast','stl','blk','tov'];
+    if (need.some(n => head.indexOf(n) < 0)) { alert('That file is not a stats backup from this app.'); return; }
+    const ix = n => head.indexOf(n);
+    const num = v => { const n = parseInt(v, 10); return isNaN(n) || n < 0 ? 0 : n; };
+    const out = rows.slice(1).map(r => ({
+      date: (r[ix('date')] || '').trim(), opp: (r[ix('opponent')] || '').trim(),
+      fg2m: num(r[ix('fg2m')]), fg2a: num(r[ix('fg2miss')]),
+      fg3m: num(r[ix('fg3m')]), fg3a: num(r[ix('fg3miss')]),
+      ftm: num(r[ix('ftm')]), fta: num(r[ix('ftmiss')]),
+      reb: num(r[ix('reb')]), ast: num(r[ix('ast')]), stl: num(r[ix('stl')]),
+      blk: num(r[ix('blk')]), tov: num(r[ix('tov')])
+    }));
+    if (!out.length) { alert('No games found in that file.'); return; }
+    const msg = games.length
+      ? 'Replace your ' + games.length + ' saved game(s) with the ' + out.length + ' game(s) in this file?'
+      : 'Load ' + out.length + ' game(s) from this file?';
+    if (!confirm(msg)) return;
+    games = out; persist(); renderSeason(); renderStrip();
+    alert('Restored ' + out.length + ' game(s).');
+  };
+  rd.readAsText(file);
 }
 
 applyProfile();
