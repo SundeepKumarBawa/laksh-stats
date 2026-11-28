@@ -97,7 +97,7 @@
 <body>
 
 <header>
-  <h1>🏀 <span>Laksh</span> Stats</h1>
+  <h1>🏀 <span id="titleName">Laksh</span> Stats</h1>
   <span id="gameCount" style="color:var(--dim);font-size:13px"></span>
 </header>
 
@@ -156,11 +156,67 @@
   </div>
 </div>
 
+<!-- ============ PLAYER SETUP MODAL ============ -->
+<div class="modal-bg" id="setupModal">
+  <div class="modal">
+    <h3>Who are you tracking?</h3>
+    <input id="setupName" placeholder="Player name" autocomplete="off">
+    <div class="row" style="margin-top:0">
+      <input id="setupNumber" placeholder="Number" inputmode="numeric" autocomplete="off">
+      <input id="setupTeam" placeholder="Team" autocomplete="off">
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="setupCancel" onclick="closeSetup()">Cancel</button>
+      <button class="btn end" style="grid-column:auto" onclick="saveSetup()">Save</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const KEY = 'laksh-stats-v1';
+const PKEY = 'laksh-stats-player-v1';
+const DEFAULT_PLAYER = { name: 'Laksh', number: '38', team: 'Santa Maria' };
 let games = load();
+let player = loadPlayer();
 let cur = fresh();
 let history = [];
+
+function loadPlayer() {
+  try { const p = JSON.parse(localStorage.getItem(PKEY)); return p && p.name ? p : null; } catch(e) { return null; }
+}
+function persistPlayer() { localStorage.setItem(PKEY, JSON.stringify(player)); }
+function profile() { return player || DEFAULT_PLAYER; }
+function firstName() { return (profile().name || '').trim().split(/\s+/)[0] || 'Player'; }
+
+function applyProfile() {
+  document.getElementById('titleName').textContent = firstName();
+  document.title = firstName() + ' Stats';
+}
+
+function openSetup() {
+  let p = { name: '', number: '', team: '' };
+  if (player) p = player;
+  else if (games.length) p = DEFAULT_PLAYER;
+  document.getElementById('setupName').value = p.name || '';
+  document.getElementById('setupNumber').value = p.number || '';
+  document.getElementById('setupTeam').value = p.team || '';
+  document.getElementById('setupCancel').style.display = player ? '' : 'none';
+  document.getElementById('setupModal').classList.add('show');
+}
+function closeSetup() { document.getElementById('setupModal').classList.remove('show'); }
+function saveSetup() {
+  const name = document.getElementById('setupName').value.trim();
+  if (!name) { alert('Enter a player name.'); return; }
+  player = {
+    name: name,
+    number: document.getElementById('setupNumber').value.trim(),
+    team: document.getElementById('setupTeam').value.trim()
+  };
+  persistPlayer();
+  applyProfile();
+  closeSetup();
+  if (document.getElementById('view-season').classList.contains('active')) renderSeason();
+}
 
 function fresh() {
   return { fg2m:0, fg2a:0, fg3m:0, fg3a:0, ftm:0, fta:0, reb:0, ast:0, stl:0, blk:0, tov:0 };
@@ -261,8 +317,14 @@ function delGame(i) {
 function renderSeason() {
   const el = document.getElementById('seasonContent');
   document.getElementById('gameCount').textContent = games.length ? games.length + ' games' : '';
+  const p = profile();
+  const playerCard = '<div class="card"><div class="player"><div style="flex:1"><b>' + esc(p.name) +
+    (p.number ? ' #' + esc(p.number) : '') + '</b>' +
+    (p.team ? '<small>' + esc(p.team) + '</small>' : '') +
+    '</div><button class="editbtn" onclick="openSetup()">Edit</button></div></div>';
   if (!games.length) {
-    el.innerHTML = '<div class="empty">No games saved yet.<br>Track a game on the Game tab, then End & Save.</div>' +
+    el.innerHTML = playerCard +
+      '<div class="empty">No games saved yet.<br>Track a game on the Game tab, then End & Save.</div>' +
       '<button class="btn ghost wide" onclick="exportCSV()">Export CSV backup</button>';
     return;
   }
@@ -273,7 +335,7 @@ function renderSeason() {
   const n = games.length;
   const avg = v => (v/n).toFixed(1);
 
-  let html = '<div class="card"><div class="player"><div><b>Laksh #38</b><small>Santa Maria</small></div></div></div>';
+  let html = playerCard;
 
   html += '<div class="card"><h2>Season averages (' + n + ' game' + (n>1?'s':'') + ')</h2><div class="avg-grid">' +
     avgCell(avg(tp),'PTS') + avgCell(avg(t.reb),'REB') + avgCell(avg(t.ast),'AST') + avgCell(avg(t.stl),'STL') +
@@ -379,12 +441,14 @@ function exportCSV() {
   const blob = new Blob([head + body], { type: 'text/csv' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'laksh-stats.csv';
+  a.download = firstName().toLowerCase().replace(/[^a-z0-9]+/g, '') + '-stats.csv';
   a.click();
   URL.revokeObjectURL(a.href);
 }
 
+applyProfile();
 renderStrip();
+if (!player) openSetup();
 </script>
 </body>
 </html>
