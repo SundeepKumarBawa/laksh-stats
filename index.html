@@ -53,6 +53,8 @@
   .btn.stat { background: var(--card2); }
   .btn.undo { background: #57421a; grid-column: span 1; }
   .btn.end { background: var(--accent); grid-column: span 2; padding: 14px; }
+  .btn.reset { background: #7f1d1d; }
+  .btn.editg { background: #3b5b7a; }
 
   .row { display: flex; gap: 10px; margin-top: 10px; }
   .row .btn { flex: 1; }
@@ -122,6 +124,8 @@
     <button class="btn stat" onclick="tap('blk')">BLK<small>block</small></button>
     <button class="btn stat" onclick="tap('tov')">TOV<small>turnover</small></button>
     <button class="btn undo" onclick="undo()">Undo<small id="undoLabel">last tap</small></button>
+    <button class="btn editg" onclick="openCur()">Edit<small>fix counts</small></button>
+    <button class="btn reset" onclick="resetGame()">Reset<small>clear all</small></button>
     <button class="btn end" onclick="openSave()">End & Save Game</button>
   </div>
 </div>
@@ -141,6 +145,18 @@
     <div class="row">
       <button class="btn ghost" onclick="closeEdit()">Cancel</button>
       <button class="btn end" style="grid-column:auto" onclick="saveEdit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ IN-GAME EDIT MODAL ============ -->
+<div class="modal-bg" id="curModal">
+  <div class="modal">
+    <h3>Edit this game</h3>
+    <div class="edit-grid" id="curGrid"></div>
+    <div class="row">
+      <button class="btn ghost" onclick="closeCur()">Cancel</button>
+      <button class="btn end" style="grid-column:auto" onclick="saveCur()">Save</button>
     </div>
   </div>
 </div>
@@ -308,6 +324,31 @@ function saveEdit() {
   persist();
   closeEdit();
   renderSeason();
+}
+
+function resetGame() {
+  if (!history.length) { alert('No stats yet this game.'); return; }
+  if (!confirm('Clear all stats entered for this game? Nothing has been saved yet.')) return;
+  cur = fresh(); history = [];
+  renderStrip();
+  document.getElementById('undoLabel').textContent = 'last tap';
+}
+function openCur() {
+  document.getElementById('curGrid').innerHTML = EDIT_FIELDS.map(([k,l]) =>
+    '<label>' + l + '<input type="number" min="0" inputmode="numeric" id="cf_' + k + '" value="' + cur[k] + '"></label>'
+  ).join('');
+  document.getElementById('curModal').classList.add('show');
+}
+function closeCur() { document.getElementById('curModal').classList.remove('show'); }
+function saveCur() {
+  EDIT_FIELDS.forEach(([k]) => {
+    const v = parseInt(document.getElementById('cf_' + k).value, 10);
+    cur[k] = isNaN(v) || v < 0 ? 0 : v;
+  });
+  history = [];
+  document.getElementById('undoLabel').textContent = 'last tap';
+  renderStrip();
+  closeCur();
 }
 
 function delGame(i) {
